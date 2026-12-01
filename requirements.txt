@@ -3,3 +3,4 @@ numpy ~=2.0
 fastapi[standard] ~=0.141
 pillow ~=12.3
 boto3 ~=1.44
+python-dotenv ~= 1.2
