@@ -1,12 +1,27 @@
 import numpy as np
 import tensorflow as tf
 from PIL import Image
+from pathlib import Path
+from .load_model import connecting_to_client, get_blob
 
-MODEL_PATH ="/home/dicoding/learning/fastapi/model/mobilenetv4_conv_medium.e500_r256_in1k_float32.tflite"
-IMAGENET_CLASS_PATH = "/home/dicoding/learning/fastapi/model/imagenet_classes.txt"
+MODEL_PATH = Path(__file__).resolve().parent.parent.parent
+
+TFLITE_PATH = MODEL_PATH / "model/mobilenetv4_conv_medium.e500_r256_in1k_float32.tflite"
+IMAGENET_CLASS_PATH = MODEL_PATH / "model/imagenet_classes.txt"
+
+try:
+    r2 = connecting_to_client()
+except Error:
+    print("Error connecting to client R2!")
+
+# Store model to disk
+get_blob(r2)
+
+# Initialize IO
+TFLITE_INTERPRETER = tf.lite.Interpreter(model_path=str(TFLITE_PATH))
 
 def read_imagenet_classes():
-    with open(IMAGENET_CLASS_PATH, 'r') as f:
+    with open(str(IMAGENET_CLASS_PATH), 'r') as f:
         labels = f.readlines()
 
     return labels
@@ -35,7 +50,7 @@ def predict_in_tfl(image):
     image_stn = image_preprocess(image)
 
     # Interpreter and IO Initializations
-    tfl_interpret = tf.lite.Interpreter(model_path=MODEL_PATH)
+    tfl_interpret = TFLITE_INTERPRETER
     tfl_interpret.allocate_tensors()
 
     # Get the model contract
