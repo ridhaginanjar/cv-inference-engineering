@@ -11,7 +11,7 @@ IMAGENET_CLASS_PATH = MODEL_PATH / "model/imagenet_classes.txt"
 
 try:
     r2 = connecting_to_client()
-except Error:
+except:
     print("Error connecting to client R2!")
 
 # Store model to disk

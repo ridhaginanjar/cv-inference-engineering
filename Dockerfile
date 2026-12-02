@@ -2,17 +2,18 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+RUN useradd --create-home --uid 10001 appuser \ 
+  && mkdir -p /app/model \ 
+  && chown appuser:appuser /app/model
+
 COPY requirements.txt .
 
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
-
-RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
+COPY --chown=appuser:appuser . .
 
 USER appuser
 
-EXPOSE 8080
+EXPOSE 8000
 
-ENV FASTAPI_HOST=0.0.0.0
-CMD ["fastapi", "run", "app/main.py"]
+CMD ["fastapi", "run", "app/main.py","--host", "0.0.0.0", "--port", "8000"]
