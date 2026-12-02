@@ -1,4 +1,4 @@
-tensorflow ~= 2.20
+ai-edge-litert ~=2.4
 numpy ~=2.0
 fastapi[standard] ~=0.141
 pillow ~=12.3

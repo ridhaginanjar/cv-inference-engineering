@@ -1,5 +1,5 @@
 import numpy as np
-import tensorflow as tf
+from ai_edge_litert.interpreter import Interpreter
 from PIL import Image
 from pathlib import Path
 from .load_model import connecting_to_client, get_blob
@@ -9,16 +9,15 @@ MODEL_PATH = Path(__file__).resolve().parent.parent.parent
 TFLITE_PATH = MODEL_PATH / "model/mobilenetv4_conv_medium.e500_r256_in1k_float32.tflite"
 IMAGENET_CLASS_PATH = MODEL_PATH / "model/imagenet_classes.txt"
 
-try:
+if not (
+    TFLITE_PATH.is_file()
+    and IMAGENET_CLASS_PATH.is_file()
+):
     r2 = connecting_to_client()
-except:
-    print("Error connecting to client R2!")
-
-# Store model to disk
-get_blob(r2)
+    get_blob(r2)
 
 # Initialize IO
-TFLITE_INTERPRETER = tf.lite.Interpreter(model_path=str(TFLITE_PATH))
+TFLITE_INTERPRETER = Interpreter(model_path=str(TFLITE_PATH))
 
 def read_imagenet_classes():
     with open(str(IMAGENET_CLASS_PATH), 'r') as f:
@@ -62,23 +61,28 @@ def predict_in_tfl(image):
     tfl_interpret.invoke() # returning numpy
 
     # get tensor
-    tfl_output = tfl_interpret.get_tensor(outpt_cntrct['index'])
-    tfl_tensor = tf.convert_to_tensor(tfl_output)
+    logits = tfl_interpret.get_tensor(outpt_cntrct['index'])
+    exp_logits = np.exp(logits - np.max(logits, axis=1, keepdims=True))
+    probabilities = exp_logits / exp_logits.sum(axis=1, keepdims=True)
 
-    # standarization -> the tensor has variety range of tensor (Check on Colab)
-    tfl_tensor_softmax = tf.nn.softmax(tfl_tensor, axis=1)
+    indices = np.argsort(-probabilities, axis=1)[:, :5]
+    scores = np.take_along_axis(probabilities, indices, axis=1)
 
-    # get the top k=5 class
-    top_5_probabilities, top_5_indices = tf.math.top_k(tfl_tensor_softmax, k=5)
-    top_5_probabilities_list = top_5_probabilities.numpy().tolist()
-    top_5_indices_list = top_5_indices.numpy().tolist()
+    # # standarization -> the tensor has variety range of tensor (Check on Colab)
+    # tfl_tensor_softmax = tf.nn.softmax(tfl_tensor, axis=1)
+
+    # # get the top k=5 class
+    # top_5_probabilities, top_5_indices = tf.math.top_k(tfl_tensor_softmax, k=5)
+    # top_5_probabilities_list = top_5_probabilities.numpy().tolist()
+    # top_5_indices_list = top_5_indices.numpy().tolist()
 
     labels = read_imagenet_classes()
     index_to_labels = {index: cls_.strip() for index, cls_ in enumerate(labels)}
 
-    response_in_json = [f"{index_to_labels[idx]}:{round(probs*100, 2)}" 
-                        for idx, probs in 
-                        zip(top_5_indices_list[0], top_5_probabilities_list[0])]
+    response_in_json = [f"{index_to_labels[idx]}:{float(score)*100:.2f}"
+                        for idx, score in 
+                        zip(indices[0], scores[0])]
+    print(response_in_json)
 
     return response_in_json
 
