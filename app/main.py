@@ -20,6 +20,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/health/live")
+def readiness():
+    return {"status": "alive"}
+
 @app.get("/")
 def root():
     return {"Hello":"World"}
