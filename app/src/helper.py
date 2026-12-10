@@ -9,16 +9,6 @@ MODEL_PATH = Path(__file__).resolve().parent.parent.parent
 TFLITE_PATH = MODEL_PATH / "model/mobilenetv4_conv_medium.e500_r256_in1k_float32.tflite"
 IMAGENET_CLASS_PATH = MODEL_PATH / "model/imagenet_classes.txt"
 
-if not (
-    TFLITE_PATH.is_file()
-    and IMAGENET_CLASS_PATH.is_file()
-):
-    r2 = connecting_to_client()
-    get_blob(r2)
-
-# Initialize IO
-TFLITE_INTERPRETER = Interpreter(model_path=str(TFLITE_PATH))
-
 def read_imagenet_classes():
     with open(str(IMAGENET_CLASS_PATH), 'r') as f:
         labels = f.readlines()
@@ -44,37 +34,30 @@ def image_preprocess(image):
 
     return image_stn
 
-def predict_in_tfl(image):
-    # Init
+def load_model(model_interpreter):
+    interpreter = Interpreter(model_path=str(TFLITE_PATH))
+    interpreter.allocate_tensors()
+
+    return interpreter
+
+def predict_in_tfl(image, model_interpreter):
+    # Get the model contract
+    inpt_cntrct = model_interpreter.get_input_details()[0]
+    outpt_cntrct = model_interpreter.get_output_details()[0]
+
     image_stn = image_preprocess(image)
 
-    # Interpreter and IO Initializations
-    tfl_interpret = TFLITE_INTERPRETER
-    tfl_interpret.allocate_tensors()
-
-    # Get the model contract
-    inpt_cntrct = tfl_interpret.get_input_details()[0]
-    outpt_cntrct = tfl_interpret.get_output_details()[0]
-
     # set to tensor
-    tfl_interpret.set_tensor(inpt_cntrct['index'], image_stn)
-    tfl_interpret.invoke() # returning numpy
+    model_interpreter.set_tensor(inpt_cntrct['index'], image_stn)
+    model_interpreter.invoke() # returning numpy
 
     # get tensor
-    logits = tfl_interpret.get_tensor(outpt_cntrct['index'])
+    logits = model_interpreter.get_tensor(outpt_cntrct['index'])
     exp_logits = np.exp(logits - np.max(logits, axis=1, keepdims=True))
     probabilities = exp_logits / exp_logits.sum(axis=1, keepdims=True)
 
     indices = np.argsort(-probabilities, axis=1)[:, :5]
     scores = np.take_along_axis(probabilities, indices, axis=1)
-
-    # # standarization -> the tensor has variety range of tensor (Check on Colab)
-    # tfl_tensor_softmax = tf.nn.softmax(tfl_tensor, axis=1)
-
-    # # get the top k=5 class
-    # top_5_probabilities, top_5_indices = tf.math.top_k(tfl_tensor_softmax, k=5)
-    # top_5_probabilities_list = top_5_probabilities.numpy().tolist()
-    # top_5_indices_list = top_5_indices.numpy().tolist()
 
     labels = read_imagenet_classes()
     index_to_labels = {index: cls_.strip() for index, cls_ in enumerate(labels)}
